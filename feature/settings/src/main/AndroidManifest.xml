@@ -6,5 +6,11 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- The connection doctor offers "Open Tailscale" when the app is installed. -->
+    <queries>
+        <package android:name="com.tailscale.ipn" />
+    </queries>
 
 </manifest>

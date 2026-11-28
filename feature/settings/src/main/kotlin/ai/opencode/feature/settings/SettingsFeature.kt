@@ -56,6 +56,8 @@ sealed interface SettingsPage {
     /** Settings › Voice › Call History › one call (`VoiceCallReplayView`, `:feature:voice`). */
     data class CallReplay(val log: VoiceCallLog) : SettingsPage
     data object Notifications : SettingsPage
+    /** Settings › Usage: server session stats and provider limits. */
+    data object Usage : SettingsPage
     data object WhatsNew : SettingsPage
     /** One entry's page in What's New. */
     data class WhatsNewDetail(val entryID: String) : SettingsPage

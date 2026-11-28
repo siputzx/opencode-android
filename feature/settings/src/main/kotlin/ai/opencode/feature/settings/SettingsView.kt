@@ -150,6 +150,7 @@ private fun SettingsPageContent(store: SettingsStore, page: SettingsPage) {
         SettingsPage.CallHistory -> CallHistoryView(store)
         is SettingsPage.CallReplay -> CallReplayView(store, page.log)
         SettingsPage.Notifications -> NotificationSettingsView(store)
+        SettingsPage.Usage -> UsageSettingsView(store)
         SettingsPage.WhatsNew -> WhatsNewListPage(store)
         is SettingsPage.WhatsNewDetail -> WhatsNewDetailPage(store, page.entryID)
         SettingsPage.WhatsNewSmallerChanges -> WhatsNewSmallerListPage(store)
@@ -307,6 +308,14 @@ private fun SettingsRootPage(store: SettingsStore) {
                 if (ExperimentalFeature.hideModels.isActive(hideModels)) {
                     SettingsDivider(inset = true)
                     SettingsRow(stringResource(R.string.settings_models_title), "cpu", SettingsTint.Teal, modifier = returnFocus.on(SettingsPage.Models)) { push(SettingsPage.Models) }
+                }
+                SettingsDivider(inset = true)
+                SettingsRow("Extensions", "square.stack", SettingsTint.Teal, modifier = returnFocus.on(SettingsPage.ServerDetails)) {
+                    push(SettingsPage.ServerDetails)
+                }
+                SettingsDivider(inset = true)
+                SettingsRow("Usage", "waveform.path.ecg", SettingsTint.Green, modifier = returnFocus.on(SettingsPage.Usage)) {
+                    push(SettingsPage.Usage)
                 }
                 SettingsDivider(inset = true)
                 SettingsRow(stringResource(R.string.settings_voice_title), "waveform", SettingsTint.Indigo, modifier = returnFocus.on(SettingsPage.Voice), badge = if (voiceModeEnabled) stringResource(R.string.settings_value_on) else null) {

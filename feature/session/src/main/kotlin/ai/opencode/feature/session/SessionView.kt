@@ -1059,6 +1059,18 @@ private fun SessionSheets(store: StoreOf<State, Action>, listContext: SessionLis
     )?.let { shell ->
         ShellOutputView(shell, onClose = { store.send(Action.ShellOutput(PresentationAction.Dismiss)) })
     }
+
+    val btw by store.observe { it.btw }
+    if (btw.isPresented) {
+        BtwSheet(
+            state = btw,
+            onQuestionChanged = { store.send(Action.Btw(BtwAction.QuestionChanged(it))) },
+            onAsk = { store.send(Action.Btw(BtwAction.AskTapped)) },
+            onRetry = { store.send(Action.Btw(BtwAction.RetryTapped)) },
+            onReset = { store.send(Action.Btw(BtwAction.Reset)) },
+            onDismiss = { store.send(Action.Btw(BtwAction.Dismissed)) },
+        )
+    }
 }
 
 @Immutable

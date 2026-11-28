@@ -315,6 +315,16 @@ internal fun SessionFeature.sendComposer(
     // queue waits until the response completes.
     val typed = next.draft.trim()
     val rawDraft = next.draft
+    // Desktop's /btw: a side question answered outside the transcript. It never enters the
+    // outbox, changes the run state or reaches the session's messages.
+    if (typed == "/btw" || typed.startsWith("/btw ")) {
+        val question = typed.removePrefix("/btw").trim()
+        val opened = next.withDraft("").copy(autocomplete = next.autocomplete.clearForSend())
+        return Reduced(
+            opened,
+            Effect.send(Action.Btw(BtwAction.Opened(question.takeIf { it.isNotEmpty() }, askNow = question.isNotEmpty()))),
+        )
+    }
     // A shared location rides at the top of the text, where the agent reads it and the transcript
     // turns it into a card.
     val text = next.pendingLocation?.prompt(typed) ?: typed

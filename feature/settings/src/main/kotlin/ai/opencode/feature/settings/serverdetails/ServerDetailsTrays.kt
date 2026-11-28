@@ -24,6 +24,7 @@ import ai.opencode.feature.settings.SettingsTint
 import ai.opencode.server.model.OpenCodeAccount
 import ai.opencode.server.model.OpenCodeAutocompleteSkill
 import ai.opencode.server.model.OpenCodeMCPServer
+import ai.opencode.server.model.OpenCodePlugin
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -91,7 +92,9 @@ internal fun ServerDetailsTray(
     tray: ServerDetailsFeature.Tray,
     send: (ServerDetailsFeature.Action) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = tray == ServerDetailsFeature.Tray.Skills)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = tray == ServerDetailsFeature.Tray.Skills || tray == ServerDetailsFeature.Tray.Plugins,
+    )
     val scope = rememberCoroutineScope()
     val close: () -> Unit = {
         scope.launch { sheetState.hide() }.invokeOnCompletion { send(ServerDetailsFeature.Action.TrayChanged(null)) }
@@ -107,6 +110,7 @@ internal fun ServerDetailsTray(
             ServerDetailsFeature.Tray.Mcp -> MCPServersTray(state, send, close)
             ServerDetailsFeature.Tray.Accounts -> AccountsTray(state.capabilities?.accounts ?: emptyList(), close)
             ServerDetailsFeature.Tray.Skills -> SkillsTray(state.capabilities?.skills ?: emptyList(), close)
+            ServerDetailsFeature.Tray.Plugins -> PluginsTray(state.capabilities?.plugins ?: emptyList(), close)
             is ServerDetailsFeature.Tray.Server -> MCPServerTray(state, tray.name, send, close, onBack = null)
         }
     }
@@ -474,6 +478,71 @@ private fun SkillsTray(skills: List<OpenCodeAutocompleteSkill>, close: () -> Uni
                         }
                     }
                     if (index != shown.lastIndex) SettingsDivider()
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun PluginsTray(plugins: List<OpenCodePlugin>, close: () -> Unit) {
+    val active = plugins.count { it.status == OpenCodePlugin.Status.active }
+    Column(Modifier.fillMaxSize()) {
+        TrayHeader("Plugins", "$active active of ${plugins.size}", close)
+        if (plugins.isEmpty()) {
+            OpenCodeContentUnavailable(SFSymbol.SquareStack, "No Plugins", Modifier.fillMaxWidth().padding(vertical = 16.dp))
+            return@Column
+        }
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
+            itemsIndexed(plugins, key = { _, plugin -> plugin.id }) { index, plugin ->
+                val shape = when {
+                    plugins.size == 1 -> RoundedCornerShape(OpenCodeRadius.panel)
+                    index == 0 -> RoundedCornerShape(topStart = OpenCodeRadius.panel, topEnd = OpenCodeRadius.panel)
+                    index == plugins.lastIndex -> RoundedCornerShape(bottomStart = OpenCodeRadius.panel, bottomEnd = OpenCodeRadius.panel)
+                    else -> RoundedCornerShape(0.dp)
+                }
+                Column(Modifier.padding(horizontal = 16.dp).clip(shape).background(OpenCodeTheme.colors.groupedCard)) {
+                    Column(
+                        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                plugin.id,
+                                style = SettingsText.title.copy(fontFamily = OpenCodeFonts.monospace, fontWeight = FontWeight.Medium),
+                                color = OpenCodeTheme.colors.text,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                if (plugin.status == OpenCodePlugin.Status.active) "Active" else "Failed",
+                                style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (plugin.status == OpenCodePlugin.Status.failed) SettingsTint.Red.color() else SettingsTint.Green.color(),
+                            )
+                        }
+                        val detail = listOfNotNull(
+                            plugin.sourceType,
+                            plugin.target ?: plugin.path,
+                            plugin.version?.let { "v$it" },
+                            if (plugin.outdated) "update available" else null,
+                        ).joinToString(" · ")
+                        if (detail.isNotEmpty()) {
+                            Text(detail, style = OpenCodeTextStyles.subheadline, color = OpenCodeTheme.colors.secondaryText, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (plugin.features.isNotEmpty()) {
+                            Text(
+                                plugin.features.sorted().joinToString(" · "),
+                                style = OpenCodeTextStyles.caption1.copy(fontFamily = OpenCodeFonts.monospace),
+                                color = OpenCodeTheme.colors.tertiaryText,
+                            )
+                        }
+                        plugin.error?.takeIf { it.isNotBlank() }?.let { error ->
+                            Text(error, style = OpenCodeTextStyles.footnote, color = SettingsTint.Red.color(), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (index != plugins.lastIndex) SettingsDivider()
                 }
             }
         }

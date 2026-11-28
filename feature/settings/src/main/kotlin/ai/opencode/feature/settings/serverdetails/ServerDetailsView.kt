@@ -24,6 +24,7 @@ import ai.opencode.feature.settings.SettingsTint
 import ai.opencode.server.model.OpenCodeAccount
 import ai.opencode.server.model.OpenCodeAutocompleteSkill
 import ai.opencode.server.model.OpenCodeMCPServer
+import ai.opencode.server.model.OpenCodePlugin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -129,7 +130,7 @@ fun ServerDetailsPage(store: SettingsStore) {
             },
         ),
     ) {
-        SettingsPageScaffold(title = "Server Details", store = store) {
+        SettingsPageScaffold(title = "Extensions", store = store) {
             val state = stateOrNull ?: return@SettingsPageScaffold
             val capabilities = state.capabilities
             when {
@@ -164,6 +165,9 @@ fun ServerDetailsPage(store: SettingsStore) {
                             AccountsTile(capabilities.accounts, { send(ServerDetailsFeature.Action.TrayChanged(ServerDetailsFeature.Tray.Accounts)) }, Modifier.weight(1f))
                             SkillsTile(capabilities.skills, { send(ServerDetailsFeature.Action.TrayChanged(ServerDetailsFeature.Tray.Skills)) }, Modifier.weight(1f))
                         }
+                    }
+                    item(key = "plugins") {
+                        PluginsTile(capabilities.plugins, { send(ServerDetailsFeature.Action.TrayChanged(ServerDetailsFeature.Tray.Plugins)) }, Modifier.animateItem(listFade(reduceMotion), listPlacement(reduceMotion), listFade(reduceMotion)).tileRow())
                     }
                 }
                 state.error != null -> item(key = "error") {
@@ -325,6 +329,31 @@ private fun SkillsTile(skills: List<OpenCodeAutocompleteSkill>, onTap: () -> Uni
                         skill.name,
                         style = OpenCodeTextStyles.caption1.copy(fontFamily = OpenCodeFonts.monospace),
                         color = OpenCodeTheme.colors.secondaryText,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PluginsTile(plugins: List<OpenCodePlugin>, onTap: () -> Unit, modifier: Modifier = Modifier) {
+    val active = plugins.count { it.status == OpenCodePlugin.Status.active }
+    OverviewTile(title = "Plugins", value = "$active active of ${plugins.size}", onTap = onTap, modifier = modifier) {
+        Column(Modifier.fillMaxWidth()) {
+            TileLabel("Plugins")
+            BigCount(active, total = plugins.size, modifier = Modifier.padding(top = 8.dp))
+            Column(
+                Modifier.padding(top = 8.dp).height(35.dp).fillMaxWidth().trailingFade(),
+                verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.Bottom),
+            ) {
+                plugins.take(2).forEach { plugin ->
+                    Text(
+                        plugin.id,
+                        style = OpenCodeTextStyles.caption1.copy(fontFamily = OpenCodeFonts.monospace),
+                        color = if (plugin.status == OpenCodePlugin.Status.failed) SettingsTint.Red.color() else OpenCodeTheme.colors.secondaryText,
                         maxLines = 1,
                         softWrap = false,
                     )

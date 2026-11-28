@@ -53,6 +53,10 @@ class ServerDetailsFeature : Reducer<ServerDetailsFeature.State, ServerDetailsFe
             override val id: String get() = "skills"
         }
 
+        data object Plugins : Tray {
+            override val id: String get() = "plugins"
+        }
+
         data class Server(val name: String) : Tray {
             override val id: String get() = "server:$name"
         }

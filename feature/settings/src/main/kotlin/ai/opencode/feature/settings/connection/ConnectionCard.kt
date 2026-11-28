@@ -675,6 +675,9 @@ fun ServerPage(store: SettingsStore) {
                 }
             }
         }
+        item(key = "connection-doctor", contentType = "settings-section") {
+            ConnectionDoctorSection(monitor.server)
+        }
         item(key = "server-servers", contentType = "settings-section") {
             SettingsServersSection(
                 current = monitor.server,

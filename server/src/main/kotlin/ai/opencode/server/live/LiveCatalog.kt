@@ -237,6 +237,7 @@ internal suspend fun requestServerCapabilities(server: OpenCodeServer): OpenCode
             val mcp = async { capturedRequest<LocatedPayload<List<MCPServerPayload>>>("/api/mcp", timeout = 20.seconds, server = server) }
             val skills = async { capturedRequest<LocatedPayload<List<OpenCodeAutocompleteSkill>>>("/api/skill", timeout = 20.seconds, server = server) }
             val integrations = async { capturedRequest<LocatedPayload<List<IntegrationPayload>>>("/api/integration", timeout = 20.seconds, server = server) }
+            val plugins = async { capturedRequest<LocatedPayload<List<ServerPluginPayload>>>("/api/plugin", timeout = 20.seconds, server = server) }
             val mcpPayload = mcp.await().getOrThrow()
             val skillPayload = skills.await().getOrThrow()
             val integrationPayload = integrations.await().getOrThrow()
@@ -247,6 +248,8 @@ internal suspend fun requestServerCapabilities(server: OpenCodeServer): OpenCode
                     skillPayload.data.sortedWith { a, b -> naturalCompare(a.name, b.name, collator) }
                 },
                 accounts = integrationPayload.data.flatMap { it.accounts() },
+                // Older servers don't expose plugins; the hub still shows MCP, skills and accounts.
+                plugins = plugins.await().getOrNull()?.data.orEmpty().mapIndexed { index, plugin -> plugin.toModel(index) },
             )
         }
     } catch (error: CancellationException) {

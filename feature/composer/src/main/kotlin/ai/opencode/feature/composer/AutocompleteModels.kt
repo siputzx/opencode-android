@@ -460,7 +460,12 @@ object AutocompleteFuzzy {
         limit: Int,
     ): List<AutocompleteItem> {
         val pool: List<AutocompleteItem> = when (mode) {
-            AutocompleteTrigger.Mode.Command -> commands.map(AutocompleteItem::command)
+            AutocompleteTrigger.Mode.Command -> {
+                // `/btw` is a client feature: desktop hardcodes it, so the server never lists it.
+                val local = OpenCodeAutocompleteCommand("/btw", "Get a one-shot answer without adding to the conversation")
+                val all = if (commands.any { it.name == "/btw" }) commands else listOf(local) + commands
+                all.map(AutocompleteItem::command)
+            }
             AutocompleteTrigger.Mode.Mention ->
                 skills.map(AutocompleteItem::skill) +
                     agents.filter { !it.hidden && it.mode != "primary" }.map(AutocompleteItem::agent) +

@@ -59,6 +59,7 @@ import ai.opencode.feature.voice.VoiceEngine
 import ai.opencode.feature.voice.VoiceSharedKeys
 import ai.opencode.server.OpenCodeClient
 import ai.opencode.server.OpenCodeClientError
+import ai.opencode.server.live.OpenCodeInsightsClient
 import ai.opencode.server.OpenCodeLiveContentEvent
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.ServerIDClient
@@ -201,6 +202,8 @@ class SessionFeature : Reducer<SessionFeature.State, SessionFeature.Action> {
         /** The draft produced by `⇧↩` or a single-newline paste (`nonSendNewlineInserted`). */
         val nonSendNewlineDraft: String? = null,
         val autocomplete: ComposerAutocompleteState = ComposerAutocompleteState(),
+        /** Desktop's `/btw`: a side question answered outside the transcript. */
+        val btw: BtwState = BtwState(),
         val isAwaitingReply: Boolean = false,
         val isInterrupting: Boolean = false,
         /** Names the run-state work in flight; superseded by [supersedeRunWork]. */
@@ -569,6 +572,8 @@ class SessionFeature : Reducer<SessionFeature.State, SessionFeature.Action> {
             val result: Result<OpenCodeTranscriptPage>,
         ) : Action
         data object SendTapped : Action
+        /** A side question (`/btw`); its answer never joins the transcript. */
+        data class Btw(val action: BtwAction) : Action
         /** Sends the Send Later share the composer took ([State.sharedSend]). */
         data object SharedSendRequested : Action
         data object QueueTapped : Action
@@ -970,6 +975,7 @@ class SessionFeature : Reducer<SessionFeature.State, SessionFeature.Action> {
         data object Shells : CancelID
         data object Jobs : CancelID
         data object Revert : CancelID
+        data object Btw : CancelID
         data object MissingFolderMove : CancelID
         data class Interrupt(val generation: Int) : CancelID
         data class InterruptSettle(val generation: Int) : CancelID
@@ -1013,6 +1019,7 @@ class SessionFeature : Reducer<SessionFeature.State, SessionFeature.Action> {
          * take the action, and the next one runs.
          */
         internal val coreSteps: List<SessionFeature.(State, Action) -> Reduced<State, Action>?> = listOf(
+            SessionFeature::reduceBtw,
             SessionFeature::reduceCallAndBindings,
             SessionFeature::reduceStream,
             SessionFeature::reducePendingInputs,
@@ -1031,6 +1038,7 @@ class SessionFeature : Reducer<SessionFeature.State, SessionFeature.Action> {
     // region Dependencies (resolved on each read from the store's values)
 
     internal val openCodeClient by Dependency(OpenCodeClient)
+    internal val insights by Dependency(OpenCodeInsightsClient)
     internal val clock by Dependency(Clock)
     /** The watchdog's clock, captured at init only when [SessionTimers.watchdog] is on. */
     internal val watchdogClock: Clock? = if (dependency(SessionTimers).watchdog) dependency(Clock) else null
