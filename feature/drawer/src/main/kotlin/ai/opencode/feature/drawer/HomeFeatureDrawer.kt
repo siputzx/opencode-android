@@ -47,6 +47,11 @@ internal fun HomeFeature.reduceDrawer(state: State, action: Action): HomeReduced
     when (action) {
         Action.SettingsTapped -> return Reduced(state.showingSettings())
 
+        is Action.SettingsPageTapped -> {
+            val opened = state.showingSettings()
+            return Reduced(opened.copy(settings = opened.settings?.copy(path = listOf(action.page))))
+        }
+
         Action.DrawerCallTapped -> {
             if (!state.drawerShowsCallButton) return Reduced(state)
             if (state.connectionStatus == HomeConnectionFeature.State.ConnectionStatus.disconnected) return Reduced(state)

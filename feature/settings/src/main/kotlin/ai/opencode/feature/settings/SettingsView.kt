@@ -151,6 +151,10 @@ private fun SettingsPageContent(store: SettingsStore, page: SettingsPage) {
         is SettingsPage.CallReplay -> CallReplayView(store, page.log)
         SettingsPage.Notifications -> NotificationSettingsView(store)
         SettingsPage.Usage -> UsageSettingsView(store)
+        SettingsPage.Changes -> ChangesSettingsView(store)
+        SettingsPage.Files -> FilesSettingsView(store)
+        SettingsPage.Automations -> AutomationsSettingsView(store)
+        SettingsPage.Terminal -> TerminalSettingsView(store)
         SettingsPage.WhatsNew -> WhatsNewListPage(store)
         is SettingsPage.WhatsNewDetail -> WhatsNewDetailPage(store, page.entryID)
         SettingsPage.WhatsNewSmallerChanges -> WhatsNewSmallerListPage(store)
@@ -326,6 +330,23 @@ private fun SettingsRootPage(store: SettingsStore) {
                     SettingsRow(stringResource(R.string.settings_notifications_title), "bell.badge.fill", SettingsTint.Red, modifier = returnFocus.on(SettingsPage.Notifications)) {
                         push(SettingsPage.Notifications)
                     }
+                }
+            }
+            settingsSection(key = "workspace") {
+                SettingsRow("Changes", "arrow.triangle.branch", SettingsTint.Green, modifier = returnFocus.on(SettingsPage.Changes)) {
+                    push(SettingsPage.Changes)
+                }
+                SettingsDivider(inset = true)
+                SettingsRow("Files", "folder", SettingsTint.Blue, modifier = returnFocus.on(SettingsPage.Files)) {
+                    push(SettingsPage.Files)
+                }
+                SettingsDivider(inset = true)
+                SettingsRow("Automations", "clock.arrow.circlepath", SettingsTint.Orange, modifier = returnFocus.on(SettingsPage.Automations)) {
+                    push(SettingsPage.Automations)
+                }
+                SettingsDivider(inset = true)
+                SettingsRow("Terminal", "terminal", SettingsTint.Gray, modifier = returnFocus.on(SettingsPage.Terminal)) {
+                    push(SettingsPage.Terminal)
                 }
             }
             settingsSection(key = "whats-new") {

@@ -58,6 +58,14 @@ sealed interface SettingsPage {
     data object Notifications : SettingsPage
     /** Settings › Usage: server session stats and provider limits. */
     data object Usage : SettingsPage
+    /** Settings › Changes: git working tree and diffs. */
+    data object Changes : SettingsPage
+    /** Settings › Files: the project tree with a read-only preview. */
+    data object Files : SettingsPage
+    /** Settings › Automations: scheduled prompts on the server. */
+    data object Automations : SettingsPage
+    /** Settings › Terminal: a shell on the server. */
+    data object Terminal : SettingsPage
     data object WhatsNew : SettingsPage
     /** One entry's page in What's New. */
     data class WhatsNewDetail(val entryID: String) : SettingsPage

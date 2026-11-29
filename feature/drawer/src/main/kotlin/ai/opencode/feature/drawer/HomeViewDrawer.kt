@@ -92,6 +92,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -169,6 +170,7 @@ fun HomeDrawer(
 ) {
     val density = LocalDensity.current
     val colors = OpenCodeTheme.colors
+    var paletteOpen by remember { mutableStateOf(false) }
     val reducedMotion = rememberReduceMotion()
     val highContrast = rememberHighContrast()
     val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout)
@@ -444,12 +446,26 @@ fun HomeDrawer(
             ) {
                 DrawerNewSessionButton(enabled = !disconnected, onClick = viewState::startNewSessionFromDrawer)
                 Spacer(Modifier.weight(1f))
-                DrawerFooterTrailing(store, disconnected, reducedMotion, onOpenSettings = viewState::openSettings)
+                DrawerFooterTrailing(
+                    store,
+                    disconnected,
+                    reducedMotion,
+                    onOpenSettings = viewState::openSettings,
+                    onOpenPalette = { paletteOpen = true },
+                )
             }
             }
         }
     }
 
+    if (paletteOpen) {
+        HomeCommandPalette(
+            onDismiss = { paletteOpen = false },
+            onNewSession = { paletteOpen = false; viewState.startNewSessionFromDrawer() },
+            onSettingsRoot = { paletteOpen = false; viewState.openSettings() },
+            onPage = { page -> paletteOpen = false; store.send(HomeFeature.Action.SettingsPageTapped(page)) },
+        )
+    }
     if (hostsDeleteConfirmation) HomeDeleteConfirmation(store)
     DeleteSelectionConfirmation(store, selection)
 }
@@ -570,6 +586,7 @@ private fun DrawerFooterTrailing(
     disconnected: Boolean,
     reducedMotion: Boolean,
     onOpenSettings: () -> Unit,
+    onOpenPalette: () -> Unit,
 ) {
     val center = remember { FloatingCallCenter.shared }
     val isDrawerOpen by store.observe { it.isDrawerOpen }
@@ -633,6 +650,14 @@ private fun DrawerFooterTrailing(
                         modifier = Modifier.testTag("drawer-call"),
                     )
                 }
+                OpenCodeIconButton(
+                    symbol = SFSymbol.Sparkles,
+                    contentDescription = "Command palette",
+                    onClick = onOpenPalette,
+                    style = OpenCodeIconButtonStyle.Standard,
+                    size = square,
+                    modifier = Modifier.testTag("drawer-commands"),
+                )
                 OpenCodeIconButton(
                     symbol = SFSymbol.GearshapeFill,
                     contentDescription = stringResource(CoreR.string.common_settings),

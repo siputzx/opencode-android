@@ -149,6 +149,7 @@ private fun HomeFeature.coreRoute(state: State, action: Action): Reduced<State, 
     is Action.SubagentsPopped -> Reduced(state.poppingSubagents(action.depth))
 
     Action.SettingsTapped,
+    is Action.SettingsPageTapped,
     Action.ManageServersTapped,
     is Action.SessionDrawerArrived,
     Action.NewSessionTapped,
