@@ -14,10 +14,10 @@ data class OpenCodeFileChange(
 
 enum class OpenCodeFileChangeStatus { Added, Deleted, Modified }
 
-/** The repository behind the current project. */
+/** The repository behind the current project. [branch] is null when it is not a git repository. */
 data class OpenCodeVcsInfo(
     val provider: String,
-    val branch: String,
+    val branch: String?,
     val defaultBranch: String? = null,
 )
 

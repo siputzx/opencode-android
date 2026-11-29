@@ -16,6 +16,8 @@ data class OpenCodeProject(
     val repository: String? = null,
     /** Project icon metadata (`url`, `override`, `color`). */
     val icon: OpenCodeProjectIcon? = null,
+    /** Whether the server reports a git repository for this project. */
+    val isGit: Boolean = false,
 ) {
     /** The uppercase fallback initial for this project's tile. */
     val initial: String get() = ProjectMark.initial(ProjectMark.displayName(name, repository, directory))

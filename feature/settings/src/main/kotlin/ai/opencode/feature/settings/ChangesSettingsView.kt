@@ -9,6 +9,7 @@ import ai.opencode.core.ui.SFSymbol
 import ai.opencode.server.live.OpenCodeWorkspaceClient
 import ai.opencode.server.model.OpenCodeFileChange
 import ai.opencode.server.model.OpenCodeFileChangeStatus
+import ai.opencode.server.model.OpenCodeProject
 import ai.opencode.server.model.OpenCodeVcsInfo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +50,8 @@ fun ChangesSettingsView(store: SettingsStore) {
         return
     }
     val workspace = remember { dependency(OpenCodeWorkspaceClient) }
+    var projects by remember(current) { mutableStateOf<List<OpenCodeProject>>(emptyList()) }
+    var directory by rememberSaveable(current.persistenceID) { mutableStateOf<String?>(null) }
     var info by remember(current) { mutableStateOf<OpenCodeVcsInfo?>(null) }
     var changes by remember(current) { mutableStateOf<List<OpenCodeFileChange>>(emptyList()) }
     var loading by remember(current) { mutableStateOf(true) }
@@ -55,12 +59,16 @@ fun ChangesSettingsView(store: SettingsStore) {
     var retry by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<OpenCodeFileChange?>(null) }
 
-    LaunchedEffect(current, retry) {
+    LaunchedEffect(current) {
+        projects = runCatching { workspace.projects(current) }.getOrDefault(emptyList())
+    }
+    LaunchedEffect(current, directory, retry) {
         loading = true
         error = null
         try {
-            info = workspace.vcs(current, null)
-            changes = workspace.changes(current, null)
+            val vcs = workspace.vcs(current, directory)
+            info = vcs
+            changes = if (vcs.branch != null) workspace.changes(current, directory) else emptyList()
         } catch (failure: Exception) {
             error = failure.message ?: "Couldn’t read the working tree."
         } finally {
@@ -69,14 +77,25 @@ fun ChangesSettingsView(store: SettingsStore) {
     }
 
     SettingsPageScaffold(title = "Changes", store = store) {
+        item(key = "project") {
+            SettingsSection(header = "Project") {
+                WorkspaceProjectPicker(projects, directory) { directory = it }
+            }
+        }
         item(key = "repository") {
             SettingsSection(header = "Repository") {
-                SettingsValueRow("Branch", info?.branch ?: "…")
+                SettingsValueRow("Branch", when {
+                    loading -> "Reading…"
+                    info == null -> "…"
+                    info?.branch == null -> "Not a git repository"
+                    else -> info?.branch ?: "…"
+                })
                 SettingsDivider()
                 SettingsValueRow(
                     "Working Tree",
                     when {
                         loading -> "Reading…"
+                        info?.branch == null -> "Unavailable"
                         changes.isEmpty() -> "Clean"
                         else -> "${changes.size} files · +${changes.sumOf { it.additions }} −${changes.sumOf { it.deletions }}"
                     },
@@ -102,7 +121,17 @@ fun ChangesSettingsView(store: SettingsStore) {
                 )
             }
         }
-        if (!loading && error == null && changes.isEmpty()) {
+        if (!loading && error == null && info?.branch == null) {
+            item(key = "no-repo") {
+                OpenCodeContentUnavailable(
+                    symbol = SFSymbol.Folder,
+                    title = "No Git Repository",
+                    description = "This folder isn’t a git repository. Pick another project above.",
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                )
+            }
+        }
+        if (!loading && error == null && info?.branch != null && changes.isEmpty()) {
             item(key = "clean") {
                 OpenCodeContentUnavailable(
                     symbol = SFSymbol.CheckmarkCircle,

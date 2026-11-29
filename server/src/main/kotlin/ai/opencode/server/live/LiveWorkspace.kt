@@ -4,13 +4,13 @@ import ai.opencode.core.dependencies.DependencyKey
 import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.OpenCodeTransport
-import ai.opencode.server.internal.WireJson
 import ai.opencode.server.model.OpenCodeAutomation
 import ai.opencode.server.model.OpenCodeAutomationTarget
 import ai.opencode.server.model.OpenCodeFileChange
 import ai.opencode.server.model.OpenCodeFileChangeStatus
 import ai.opencode.server.model.OpenCodeFileEntry
 import ai.opencode.server.model.OpenCodeFilePreview
+import ai.opencode.server.model.OpenCodeProject
 import ai.opencode.server.model.OpenCodeTerminalInfo
 import ai.opencode.server.model.OpenCodeTerminalState
 import ai.opencode.server.model.OpenCodeVcsInfo
@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -34,7 +35,10 @@ import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
 
 @Serializable
-private data class VcsPayload(val provider: String = "git", val branch: Branch? = null) {
+private data class VcsPayload(val data: Vcs) {
+    @Serializable
+    data class Vcs(val provider: String = "git", val branch: Branch? = null)
+
     @Serializable
     data class Branch(val current: String? = null, val default: String? = null)
 }
@@ -77,6 +81,14 @@ private data class AutomationPayload(
     val lastOutcome: String? = null,
     val lastOutput: String? = null,
     val expires: Double? = null,
+)
+
+@Serializable
+private data class WorkspaceProjectPayload(
+    val id: String? = null,
+    val canonical: String,
+    val name: String? = null,
+    val vcs: JsonElement? = null,
 )
 
 @Serializable
@@ -148,6 +160,7 @@ private fun AutomationPayload.model() = OpenCodeAutomation(
 
 /** Git, files and automations for the project the server is pointed at. */
 interface OpenCodeWorkspaceClient {
+    suspend fun projects(server: OpenCodeServer): List<OpenCodeProject>
     suspend fun vcs(server: OpenCodeServer, directory: String?): OpenCodeVcsInfo
     suspend fun changes(server: OpenCodeServer, directory: String?): List<OpenCodeFileChange>
     suspend fun listDirectory(server: OpenCodeServer, directory: String?, path: String): List<OpenCodeFileEntry>
@@ -169,6 +182,7 @@ interface OpenCodeWorkspaceClient {
     companion object Key : DependencyKey<OpenCodeWorkspaceClient> {
         override val liveValue: OpenCodeWorkspaceClient = LiveOpenCodeWorkspaceClient
         override val testValue: OpenCodeWorkspaceClient = object : OpenCodeWorkspaceClient {
+            override suspend fun projects(server: OpenCodeServer) = emptyList<OpenCodeProject>()
             override suspend fun vcs(server: OpenCodeServer, directory: String?) = OpenCodeVcsInfo("git", "main")
             override suspend fun changes(server: OpenCodeServer, directory: String?) = emptyList<OpenCodeFileChange>()
             override suspend fun listDirectory(server: OpenCodeServer, directory: String?, path: String) = emptyList<OpenCodeFileEntry>()
@@ -191,9 +205,21 @@ interface OpenCodeWorkspaceClient {
 }
 
 private object LiveOpenCodeWorkspaceClient : OpenCodeWorkspaceClient {
+    override suspend fun projects(server: OpenCodeServer): List<OpenCodeProject> {
+        val payload = request<List<WorkspaceProjectPayload>>("/api/project", server = server)
+        return payload.map {
+            OpenCodeProject(
+                id = it.id ?: it.canonical,
+                name = it.name?.takeIf { name -> name.isNotBlank() } ?: it.canonical.substringAfterLast('/').ifBlank { it.canonical },
+                directory = it.canonical,
+                isGit = it.vcs != null,
+            )
+        }
+    }
+
     override suspend fun vcs(server: OpenCodeServer, directory: String?): OpenCodeVcsInfo {
         val payload = request<VcsPayload>("/api/vcs", locationQuery(directory), server = server)
-        return OpenCodeVcsInfo(payload.provider, payload.branch?.current ?: "main", payload.branch?.default)
+        return OpenCodeVcsInfo(payload.data.provider, payload.data.branch?.current, payload.data.branch?.default)
     }
 
     override suspend fun changes(server: OpenCodeServer, directory: String?): List<OpenCodeFileChange> {
@@ -305,14 +331,14 @@ private data class AutomationResult(val data: AutomationPayload)
 interface OpenCodeTerminalClient {
     suspend fun create(server: OpenCodeServer, directory: String?, title: String): OpenCodeTerminalInfo
     suspend fun close(server: OpenCodeServer, directory: String?, id: String)
-    fun connect(server: OpenCodeServer, id: String): OpenCodeTerminalConnection
+    fun connect(server: OpenCodeServer, id: String, directory: String?): OpenCodeTerminalConnection
 
     companion object Key : DependencyKey<OpenCodeTerminalClient> {
         override val liveValue: OpenCodeTerminalClient = LiveOpenCodeTerminalClient
         override val testValue: OpenCodeTerminalClient = object : OpenCodeTerminalClient {
             override suspend fun create(server: OpenCodeServer, directory: String?, title: String) = OpenCodeTerminalInfo("pty_test", title, "/bin/bash", "", "running")
             override suspend fun close(server: OpenCodeServer, directory: String?, id: String) = Unit
-            override fun connect(server: OpenCodeServer, id: String) = object : OpenCodeTerminalConnection {
+            override fun connect(server: OpenCodeServer, id: String, directory: String?) = object : OpenCodeTerminalConnection {
                 private val mutable = MutableStateFlow(OpenCodeTerminalState())
                 override val state: StateFlow<OpenCodeTerminalState> = mutable.asStateFlow()
                 override fun send(text: String): Boolean = true
@@ -345,8 +371,8 @@ private object LiveOpenCodeTerminalClient : OpenCodeTerminalClient {
         perform("/api/pty/$id", locationQuery(directory), method = "DELETE", server = server)
     }
 
-    override fun connect(server: OpenCodeServer, id: String): OpenCodeTerminalConnection {
-        val url = server.endpoint("/api/pty/$id/connect", listOf("cursor" to "-1"))
+    override fun connect(server: OpenCodeServer, id: String, directory: String?): OpenCodeTerminalConnection {
+        val url = server.endpoint("/api/pty/$id/connect", locationQuery(directory) + listOf("cursor" to "-1"))
             ?: throw OpenCodeClientError("The terminal address is not valid.")
         val request = Request.Builder().url(url).also { server.authorize(it) }.build()
         val client = dependencyTransport().request.newBuilder()

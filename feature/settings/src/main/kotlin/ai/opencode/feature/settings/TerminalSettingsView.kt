@@ -8,6 +8,8 @@ import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.server.live.OpenCodeTerminalClient
 import ai.opencode.server.live.OpenCodeTerminalConnection
+import ai.opencode.server.live.OpenCodeWorkspaceClient
+import ai.opencode.server.model.OpenCodeProject
 import ai.opencode.server.model.OpenCodeTerminalState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,6 +36,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,25 +58,36 @@ fun TerminalSettingsView(store: SettingsStore) {
         return
     }
     val terminal = remember { dependency(OpenCodeTerminalClient) }
+    val workspace = remember { dependency(OpenCodeWorkspaceClient) }
     val scope = rememberCoroutineScope()
+    var projects by remember(current) { mutableStateOf<List<OpenCodeProject>>(emptyList()) }
+    var directory by rememberSaveable(current.persistenceID) { mutableStateOf<String?>(null) }
     var connection by remember(current) { mutableStateOf<OpenCodeTerminalConnection?>(null) }
     var terminalID by remember(current) { mutableStateOf<String?>(null) }
+    var terminalDirectory by remember(current) { mutableStateOf<String?>(null) }
     var creating by remember(current) { mutableStateOf(true) }
     var error by remember(current) { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     var command by remember { mutableStateOf("") }
     var startedAt by remember(current) { mutableStateOf("") }
 
-    LaunchedEffect(current, retry) {
+    LaunchedEffect(current) {
+        projects = runCatching { workspace.projects(current) }.getOrDefault(emptyList())
+    }
+    LaunchedEffect(current, directory, retry) {
         creating = true
         error = null
         connection?.close()
         connection = null
+        val previousID = terminalID
+        val previousDirectory = terminalDirectory
+        if (previousID != null) runCatching { terminal.close(current, previousDirectory, previousID) }
         try {
-            val info = terminal.create(current, null, "Android terminal")
+            val info = terminal.create(current, directory, "Android terminal")
             terminalID = info.id
+            terminalDirectory = directory
             startedAt = info.cwd
-            connection = terminal.connect(current, info.id)
+            connection = terminal.connect(current, info.id, directory)
         } catch (failure: Exception) {
             error = failure.message ?: "Couldn’t start the terminal."
         } finally {
@@ -92,10 +106,11 @@ fun TerminalSettingsView(store: SettingsStore) {
     DisposableEffect(current, active) {
         onDispose { active?.close() }
     }
-    DisposableEffect(current, terminalID) {
+    DisposableEffect(current) {
         onDispose {
             val id = terminalID ?: return@onDispose
-            CoroutineScope(Dispatchers.IO).launch { runCatching { terminal.close(current, null, id) } }
+            val location = terminalDirectory
+            CoroutineScope(Dispatchers.IO).launch { runCatching { terminal.close(current, location, id) } }
         }
     }
 
@@ -138,6 +153,11 @@ fun TerminalSettingsView(store: SettingsStore) {
             }
         },
     ) {
+        item(key = "project") {
+            SettingsSection(header = "Project") {
+                WorkspaceProjectPicker(projects, directory) { directory = it }
+            }
+        }
         item(key = "status") {
             SettingsSection(header = "Shell", footer = { SettingsFooterText(if (startedAt.isBlank()) "The server’s default folder" else startedAt) }) {
                 SettingsValueRow(

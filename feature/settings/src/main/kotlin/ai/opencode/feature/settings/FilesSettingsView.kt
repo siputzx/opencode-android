@@ -10,6 +10,7 @@ import ai.opencode.core.ui.SFSymbol
 import ai.opencode.server.live.OpenCodeWorkspaceClient
 import ai.opencode.server.model.OpenCodeFileEntry
 import ai.opencode.server.model.OpenCodeFilePreview
+import ai.opencode.server.model.OpenCodeProject
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,8 +53,10 @@ fun FilesSettingsView(store: SettingsStore) {
     }
     val workspace = remember { dependency(OpenCodeWorkspaceClient) }
     val scope = rememberCoroutineScope()
-    var path by rememberSaveable(current.persistenceID) { mutableStateOf("") }
-    var query by rememberSaveable(current.persistenceID) { mutableStateOf("") }
+    var projects by remember(current) { mutableStateOf<List<OpenCodeProject>>(emptyList()) }
+    var directory by rememberSaveable(current.persistenceID) { mutableStateOf<String?>(null) }
+    var path by rememberSaveable(current.persistenceID, directory) { mutableStateOf("") }
+    var query by rememberSaveable(current.persistenceID, directory) { mutableStateOf("") }
     var entries by remember(current) { mutableStateOf<List<OpenCodeFileEntry>>(emptyList()) }
     var loading by remember(current) { mutableStateOf(true) }
     var error by remember(current) { mutableStateOf<String?>(null) }
@@ -62,15 +65,18 @@ fun FilesSettingsView(store: SettingsStore) {
     var previewLoading by remember { mutableStateOf(false) }
     var previewError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(current, path, query, retry) {
+    LaunchedEffect(current) {
+        projects = runCatching { workspace.projects(current) }.getOrDefault(emptyList())
+    }
+    LaunchedEffect(current, directory, path, query, retry) {
         loading = true
         error = null
         if (query.isNotBlank()) delay(250)
         try {
             entries = if (query.isBlank()) {
-                workspace.listDirectory(current, null, path.ifEmpty { "." })
+                workspace.listDirectory(current, directory, path.ifEmpty { "." })
             } else {
-                workspace.findFiles(current, null, query)
+                workspace.findFiles(current, directory, query)
             }
         } catch (failure: Exception) {
             error = failure.message ?: "Couldn’t read this folder."
@@ -80,9 +86,18 @@ fun FilesSettingsView(store: SettingsStore) {
     }
 
     SettingsPageScaffold(title = "Files", store = store) {
+        item(key = "project") {
+            SettingsSection(header = "Project") {
+                WorkspaceProjectPicker(projects, directory) {
+                    directory = it
+                    path = ""
+                    query = ""
+                }
+            }
+        }
         item(key = "search") {
             SettingsSection(
-                header = "Project",
+                header = "Search",
                 footer = { SettingsFooterText(if (path.isEmpty()) "Root" else "/$path") },
             ) {
                 OpenCodeTextField(
@@ -152,7 +167,7 @@ fun FilesSettingsView(store: SettingsStore) {
                                     preview = null
                                     scope.launch {
                                         try {
-                                            preview = workspace.readFile(current, null, entry.path)
+                                            preview = workspace.readFile(current, directory, entry.path)
                                         } catch (failure: Exception) {
                                             previewError = failure.message ?: "Couldn’t open this file."
                                         } finally {
